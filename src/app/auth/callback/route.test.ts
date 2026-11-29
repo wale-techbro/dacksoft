@@ -32,6 +32,12 @@ describe("auth callback", () => {
     expect(response.headers.get("location")).toBe("https://dacksoft.vercel.app/login?authError=confirmation");
   });
 
+  it("returns invalid recovery links to the reset page with an expired-link state", async () => {
+    exchangeCodeForSession.mockResolvedValue({ error: new Error("invalid code") });
+    const response = await GET(new NextRequest("https://dacksoft.vercel.app/auth/callback?code=invalid&next=%2Freset-password"));
+    expect(response.headers.get("location")).toBe("https://dacksoft.vercel.app/reset-password?authError=recovery");
+  });
+
   it("does not accept an external redirect destination", async () => {
     exchangeCodeForSession.mockResolvedValue({ error: null });
     const response = await GET(new NextRequest("http://localhost:3000/auth/callback?code=valid&next=https%3A%2F%2Fevil.example"));

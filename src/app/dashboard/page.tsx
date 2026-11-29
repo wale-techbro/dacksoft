@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownLeft, ArrowUpRight, BookOpen, Check, ChevronDown, Command, Inbox, LayoutDashboard, Link2, Package, Send, Settings2, ShieldCheck, Sparkles, Users, WandSparkles } from "lucide-react";
 import { customers, orders } from "@/lib/demo/data";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Trace = { id: string; durationMs: number; usage: null | { promptTokens: number; completionTokens: number; totalTokens: number }; steps: Array<Record<string, unknown>> };
 
@@ -22,11 +23,16 @@ export default function Home() {
   const [memberships, setMemberships] = useState<Array<{ tenant_id: string; role: string; business_tenants: { name: string; slug: string; environment: "demo" | "production" } }>>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState("");
+  const [firstName, setFirstName] = useState("");
   const [conversationId, setConversationId] = useState("");
   const [thread, setThread] = useState<Array<{ role: "customer" | "assistant"; content: string }>>([]);
   const lastOrder = useMemo(() => orders.find((order) => order.id === "ORD-1004"), []);
 
   useEffect(() => {
+    createSupabaseBrowserClient().auth.getUser().then(({ data }) => {
+      const name = data.user?.user_metadata?.first_name;
+      if (typeof name === "string" && name.trim()) setFirstName(name.trim().split(/\s+/)[0]);
+    });
     fetch("/api/workspace").then(async (response) => {
       if (!response.ok) throw new Error(response.status === 401 ? "Your session has expired. Sign in again." : "Could not load your workspaces.");
       const data = await response.json();
@@ -128,7 +134,7 @@ export default function Home() {
     </aside>
     <section className="main-area">
       <header className="topbar"><div className="crumb"><span>{workspace?.name ?? "Workspace"}</span><span className="slash">/</span><strong>{section}</strong></div><div className="top-actions" /></header>
-      <div className="content-wrap">{workspaceLoading ? <section className="panel empty-panel"><h3>Loading workspace…</h3></section> : workspaceError ? <section className="panel empty-panel"><h3>Workspace unavailable</h3><p>{workspaceError}</p>{workspaceError.startsWith("No workspace is linked") && <a className="primary-button" href="/onboarding">Set up workspace</a>}</section> : section === "Overview" ? workspace?.slug !== "nexastore-demo" || workspace.environment !== "demo" ? <ProductionOverview tenantId={tenantId} onNavigate={setSection} /> : <><div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> NEXASTORE · SYNTHETIC DEMO</div><h1>Demo workspace overview</h1><p>Illustrative activity uses fictional NexaStore data.</p></div><button className="primary-button" onClick={() => setSection("Inbox")}><Inbox size={16} /> Open inbox</button></div>
+      <div className="content-wrap">{workspaceLoading ? <section className="panel empty-panel"><h3>Loading workspace…</h3></section> : workspaceError ? <section className="panel empty-panel"><h3>Workspace unavailable</h3><p>{workspaceError}</p>{workspaceError.startsWith("No workspace is linked") && <a className="primary-button" href="/onboarding">Set up workspace</a>}</section> : section === "Overview" ? workspace?.slug !== "nexastore-demo" || workspace.environment !== "demo" ? <ProductionOverview tenantId={tenantId} firstName={firstName} onNavigate={setSection} /> : <><div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> NEXASTORE · SYNTHETIC DEMO</div><h1>Welcome{firstName ? ` ${firstName}` : ""}</h1><p>Illustrative activity uses fictional NexaStore data.</p></div><button className="primary-button" onClick={() => setSection("Inbox")}><Inbox size={16} /> Open inbox</button></div>
         <div className="stat-grid">
           <Stat icon={<Users size={17} />} label="Synthetic customers" value={String(customers.length)} delta="Demo data" detail="fictional NexaStore records" tone="blue" />
           <Stat icon={<Package size={17} />} label="Synthetic orders" value={String(orders.length)} delta="Demo data" detail="fictional NexaStore records" tone="green" />
@@ -180,8 +186,8 @@ function WorkspaceView({ section, trace, tenantId, isDemo, canManage, onNavigate
   </>;
 }
 
-function ProductionOverview({ tenantId, onNavigate }: { tenantId: string; onNavigate: (section: string) => void }) {
-  return <><div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> BUSINESS WORKSPACE</div><h1>Workspace overview</h1><p>Your workspace is private. Connect a business system to populate customers and orders.</p></div><button className="primary-button" onClick={() => onNavigate("Integrations")}><Link2 size={15} /> View integrations</button></div><div className="production-overview-grid"><div className="content-stack"><section className="panel empty-panel"><span className="empty-icon"><Link2 size={20} /></span><h3>No business connector connected</h3><p>This workspace is not using NexaStore sample data. Connect an authorized customer and order source before using order lookup tools.</p><button className="primary-button" onClick={() => onNavigate("Integrations")}>Open integrations</button></section><section className="panel empty-panel"><span className="empty-icon"><Inbox size={20} /></span><h3>Inbox is ready for conversations</h3><p>Uploaded policy documents can power grounded knowledge answers. Customer conversations will appear when you connect a support channel.</p><button className="primary-button" onClick={() => onNavigate("Knowledge base")}><BookOpen size={15} /> Open knowledge base</button></section></div><ProductionAssistant tenantId={tenantId} /></div></>;
+function ProductionOverview({ tenantId, firstName, onNavigate }: { tenantId: string; firstName: string; onNavigate: (section: string) => void }) {
+  return <><div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> BUSINESS WORKSPACE</div><h1>Welcome{firstName ? ` ${firstName}` : ""}</h1><p>Your workspace is private. Connect a business system to populate customers and orders.</p></div><button className="primary-button" onClick={() => onNavigate("Integrations")}><Link2 size={15} /> View integrations</button></div><div className="production-overview-grid"><div className="content-stack"><section className="panel empty-panel"><span className="empty-icon"><Link2 size={20} /></span><h3>No business connector connected</h3><p>This workspace is not using NexaStore sample data. Connect an authorized customer and order source before using order lookup tools.</p><button className="primary-button" onClick={() => onNavigate("Integrations")}>Open integrations</button></section><section className="panel empty-panel"><span className="empty-icon"><Inbox size={20} /></span><h3>Inbox is ready for conversations</h3><p>Uploaded policy documents can power grounded knowledge answers. Customer conversations will appear when you connect a support channel.</p><button className="primary-button" onClick={() => onNavigate("Knowledge base")}><BookOpen size={15} /> Open knowledge base</button></section></div><ProductionAssistant tenantId={tenantId} /></div></>;
 }
 
 function ProductionAssistant({ tenantId }: { tenantId: string }) {
