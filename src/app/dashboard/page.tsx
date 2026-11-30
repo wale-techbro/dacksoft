@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDownLeft, ArrowUpRight, BookOpen, Check, ChevronDown, Command, Inbox, LayoutDashboard, Link2, Package, Send, Settings2, ShieldCheck, Sparkles, Users, WandSparkles } from "lucide-react";
 import { customers, orders } from "@/lib/demo/data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -179,7 +179,7 @@ function WorkspaceView({ section, trace, tenantId, isDemo, canManage, onNavigate
     {section === "Customers" && (isDemo ? <section className="panel data-panel"><div className="panel-heading"><div><h3>Customers</h3><p>{customers.length} fictional customer records</p></div></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Customer</th><th>Customer ID</th><th>Email</th><th>Phone</th></tr></thead><tbody>{customers.map((customer) => <tr key={customer.id}><td><strong>{customer.name}</strong></td><td>{customer.id}</td><td>{customer.email}</td><td>{customer.phone}</td></tr>)}</tbody></table></div></section> : <WorkspaceConnectorEmpty kind="customer" onNavigate={onNavigate} />)}
     {section === "Orders" && (isDemo ? <section className="panel data-panel"><div className="panel-heading"><div><h3>Orders</h3><p>{orders.length} fictional orders · seed fixtures only</p></div></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Tracking</th></tr></thead><tbody>{orders.map((order) => { const customer = customers.find((item) => item.id === order.customerId); return <tr key={order.id}><td><strong>{order.id}</strong></td><td>{customer?.name ?? "Unknown"}</td><td>{order.items.join(", ")}</td><td>{new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(order.total)}</td><td><span className={`order-status ${order.status.toLowerCase().replaceAll(" ", "-")}`}>{order.status}</span></td><td>{order.trackingNumber ?? "Not available"}</td></tr>; })}</tbody></table></div></section> : <WorkspaceConnectorEmpty kind="order" onNavigate={onNavigate} />)}
     {section === "Knowledge base" && <div className="content-stack">{isDemo && <section className="panel data-panel"><div className="panel-heading"><div><h3>Demo policy sources</h3><p>Local synthetic examples · no uploaded business documents</p></div><span className="demo-tag">3 SOURCES</span></div><div className="source-list"><Source title="Shipping & delivery policy" section="Delivery windows" text="Standard delivery normally arrives within 3–7 business days after dispatch. Tracking details are shared when a carrier scan becomes available. Delivery estimates can change during carrier delays." /><Source title="Returns & refunds policy" section="Return window" text="Unused products in their original packaging may be returned within 30 calendar days of delivery. Final-sale items are not returnable. Refunds are reviewed by a human support agent after the return is received; this assistant cannot issue a refund." /><Source title="NexaStore FAQ" section="Order changes" text="Address changes may be possible before dispatch. Include the order number and contact support as soon as possible." /></div></section>}<KnowledgeDocuments tenantId={tenantId} canManage={canManage} /></div>}
-    {section === "Integrations" && <div className="integration-grid">{isDemo && <IntegrationCard icon={<Package size={17} />} name="NexaStore demo connector" kind="Demo connector" status="Connected to synthetic records" detail="Customer and order lookup are served by the local, fictional dataset." />}<IntegrationCard icon={<Sparkles size={17} />} name="Bridge AI provider" kind="AI provider" status="Credentials are managed by the server" detail="Provider availability is checked when a request is made. Secrets are never displayed in this workspace." /></div>}
+    {section === "Integrations" && <IntegrationsSetup tenantId={tenantId} canManage={canManage} />}
     {section === "AI activity" && <AIActivity tenantId={tenantId} currentTrace={trace} />}
     {section === "Inbox" && <InboxWorkspace tenantId={tenantId} canManage={canManage} />}
     {section === "Settings" && <section className="panel settings-panel"><div className="panel-heading"><div><h3>Workspace settings</h3><p>Current workspace and access details</p></div></div><SettingRow label="Workspace data" value={isDemo ? "NexaStore synthetic examples" : "Private business data"} /><SettingRow label="Workspace access" value={canManage ? "Member with management access" : "Viewer"} /><SettingRow label="Authentication" value="Supabase authenticated session" /><SettingRow label="Data isolation" value="Tenant scoped with database policies" /><SettingRow label="Knowledge documents" value="Private workspace storage" /></section>}
@@ -337,8 +337,9 @@ function AIActivity({ tenantId, currentTrace }: { tenantId: string; currentTrace
 
 function KnowledgeDocuments({ tenantId, canManage }: { tenantId: string; canManage: boolean }) {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<Array<{ id: string; file: File; status: "queued" | "uploading" | "success" | "error"; message?: string }>>([]);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -365,20 +366,21 @@ function KnowledgeDocuments({ tenantId, canManage }: { tenantId: string; canMana
 
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!tenantId || !file || busy) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const form = new FormData(); form.set("tenantId", tenantId); form.set("file", file);
-      const response = await fetch("/api/documents", { method: "POST", body: form });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "The document could not be processed.");
-      setNotice(`${data.document.name} indexed into ${data.chunkCount} searchable sections.`);
-      setFile(null);
-      const input = document.getElementById("knowledge-file") as HTMLInputElement | null;
-      if (input) input.value = "";
-      await reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "The document could not be processed."); await reload(); }
-    finally { setBusy(false); }
+    if (!tenantId || !files.some((item) => item.status === "queued") || busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError(""); setNotice("");
+    for (const item of files.filter((entry) => entry.status === "queued")) {
+      setFiles((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "uploading", message: "Uploading and processing…" } : entry));
+      try {
+        const form = new FormData(); form.set("tenantId", tenantId); form.set("file", item.file);
+        const response = await fetch("/api/documents", { method: "POST", body: form });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "The document could not be processed.");
+        setFiles((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "success", message: `Indexed into ${data.chunkCount} searchable sections.` } : entry));
+      } catch (cause) {
+        setFiles((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "error", message: cause instanceof Error ? cause.message : "The document could not be processed." } : entry));
+      }
+    }
+    busyRef.current = false; setBusy(false); await reload();
   }
 
   async function removeDocument(documentId: string, name: string) {
@@ -394,7 +396,7 @@ function KnowledgeDocuments({ tenantId, canManage }: { tenantId: string; canMana
   }
 
   return <section className="panel data-panel"><div className="panel-heading"><div><h3>Uploaded documents</h3><p>PDF and UTF-8 TXT · up to 8 MB · private to this workspace</p></div>{documents.length > 0 && <span className="demo-tag">{documents.length} DOCUMENTS</span>}</div>
-    {canManage && <form className="document-upload" onSubmit={upload}><label htmlFor="knowledge-file">Choose a PDF or TXT file<input id="knowledge-file" type="file" accept=".pdf,application/pdf,.txt,text/plain" onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)} disabled={busy || !tenantId} /></label><button className="primary-button" disabled={busy || !file || !tenantId}>{busy ? "Processing…" : "Upload and index"}</button><span>Text is extracted, split into passages, embedded, and stored with page citations.</span></form>}
+    {canManage && <form className="document-upload" onSubmit={upload}><label htmlFor="knowledge-file">Choose PDF or TXT files<input id="knowledge-file" type="file" multiple accept=".pdf,application/pdf,.txt,text/plain" onChange={(event) => { const selected = Array.from(event.currentTarget.files ?? []).map((file) => ({ id: crypto.randomUUID(), file, status: "queued" as const })); setFiles((current) => [...current, ...selected]); event.currentTarget.value = ""; }} disabled={busy || !tenantId} /></label><button className="primary-button" disabled={busy || !files.some((item) => item.status === "queued") || !tenantId}>{busy ? "Processing…" : "Upload and index"}</button><span>Text is extracted, split into passages, embedded, and stored with page citations.</span>{files.length > 0 && <ul className="upload-selection">{files.map((item) => <li key={item.id}><span><strong>{item.file.name}</strong><small>{item.status === "queued" ? "Ready to upload" : item.message}</small></span><span className={`document-status ${item.status === "success" ? "ready" : item.status}`}>{item.status}</span><button type="button" disabled={busy} onClick={() => setFiles((current) => current.filter((entry) => entry.id !== item.id))} aria-label={`Remove ${item.file.name}`}>Remove</button></li>)}</ul>}</form>}
     {!tenantId && <p className="document-empty">Sign in and select a workspace before uploading documents.</p>}
     {error && <p className="document-message error" role="alert">{error}</p>}{notice && <p className="document-message success" role="status">{notice}</p>}
     {documents.length ? <div className="source-list">{documents.map((item) => <article className="source-row document-row" key={item.id}><span className="source-icon"><BookOpen size={15} /></span><div><strong>{item.name}</strong><small>{item.mime_type === "application/pdf" ? "PDF" : "TXT"} · {new Date(item.created_at).toLocaleDateString()}</small>{item.error_message && <p>{item.error_message}</p>}</div><span className={`document-status ${item.status}`}>{item.status}</span>{canManage && <button type="button" className="document-delete" onClick={() => void removeDocument(item.id, item.name)} aria-label={`Delete ${item.name}`}>Delete</button>}</article>)}</div> : tenantId && <p className="document-empty">No uploaded documents yet. Upload a policy or FAQ to add grounded answers.</p>}
@@ -404,8 +406,21 @@ function KnowledgeDocuments({ tenantId, canManage }: { tenantId: string; canMana
 function Source({ title, section, text }: { title: string; section: string; text: string }) {
   return <article className="source-row"><span className="source-icon"><BookOpen size={15} /></span><div><strong>{title}</strong><small>{section} · synthetic demo source</small><p>{text}</p></div><span className="ready-pill">Example</span></article>;
 }
-function IntegrationCard({ icon, name, kind, status, detail }: { icon: React.ReactNode; name: string; kind: string; status: string; detail: string }) {
-  return <section className="panel integration-card"><div className="integration-card-head"><span className="channel-icon lilac">{icon}</span><span className="demo-tag">{kind}</span></div><h3>{name}</h3><strong className="integration-status">{status}</strong><p>{detail}</p></section>;
+function IntegrationsSetup({ tenantId, canManage }: { tenantId: string; canManage: boolean }) {
+  const [integrations, setIntegrations] = useState<Array<{ id: string; display_name: string; status: string; last_synced_at: string | null; last_error: string | null; record_counts: Record<string, number> }>>([]);
+  const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
+  const reload = useCallback(async () => { if (!tenantId) return; const response = await fetch(`/api/integrations/files?tenantId=${tenantId}`); const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Could not load integration imports."); setIntegrations(body.integrations ?? []); }, [tenantId]);
+  useEffect(() => {
+    let active = true;
+    if (!tenantId) return () => { active = false; };
+    void fetch(`/api/integrations/files?tenantId=${tenantId}`)
+      .then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Could not load integration imports."); return body; })
+      .then((body) => { if (active) setIntegrations(body.integrations ?? []); })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load integration imports."); });
+    return () => { active = false; };
+  }, [tenantId]);
+    async function upload(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); if (!file || busy || !tenantId) return; setBusy(true); setError(""); setNotice(""); try { const form = new FormData(); form.set("tenantId", tenantId); form.set("file", file); const response = await fetch("/api/integrations/files", { method: "POST", body: form }); const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Import failed."); setNotice(`Imported ${body.counts.customers} customers, ${body.counts.orders} orders and ${body.counts.products} products.`); setFile(null); const input = document.getElementById("business-data-file") as HTMLInputElement | null; if (input) input.value = ""; await reload(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Import failed."); try { await reload(); } catch { /* Keep the import error visible even if status refresh also fails. */ } } finally { setBusy(false); } }
+  return <div className="content-stack integrations-setup"><section className="panel data-panel"><div className="panel-heading"><div><h3>Business data files</h3><p>Import CSV, Excel 2007+ (.xlsx) or Excel 97–2003 (.xls). Sheet names: customers, orders or products.</p></div></div>{canManage && <form className="document-upload" onSubmit={upload}><label htmlFor="business-data-file">Choose a CSV or Excel workbook<input id="business-data-file" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)} disabled={busy || !tenantId} /></label><button className="primary-button" disabled={busy || !file || !tenantId}>{busy ? "Importing…" : "Import business data"}</button><span>Rows are validated and matched within this workspace. Re-imports update records by their source ID.</span></form>}{error && <p className="document-message error" role="alert">{error}</p>}{notice && <p className="document-message success" role="status">{notice}</p>}<div className="source-list">{integrations.map((item) => <article className="source-row" key={item.id}><span className="source-icon"><Package size={15} /></span><div><strong>{item.display_name}</strong><small>{item.last_synced_at ? `Last imported ${new Date(item.last_synced_at).toLocaleString()}` : "Import attempted; no successful sync yet"}</small>{item.last_error && <p>{item.last_error}</p>}<small>{item.record_counts.customers ?? 0} customers · {item.record_counts.orders ?? 0} orders · {item.record_counts.products ?? 0} products</small></div><span className={`document-status ${item.status === "connected" ? "ready" : item.status}`}>{item.status}</span></article>)}{!integrations.length && <p className="document-empty">No business data files imported yet.</p>}</div></section><section className="panel integration-card"><div className="integration-card-head"><span className="channel-icon lilac"><Link2 size={17} /></span><span className="demo-tag">COMING SOON</span></div><h3>Other data sources</h3><p>Google Sheets, Shopify, WooCommerce, Paystack, databases, APIs and webhooks are not connected yet. They will be available when verified connections are implemented.</p></section></div>;
 }
 function EmptyState({ title, detail }: { title: string; detail: string }) {
   return <div className="empty-state"><span className="empty-icon"><Activity size={19} /></span><strong>{title}</strong><p>{detail}</p></div>;
