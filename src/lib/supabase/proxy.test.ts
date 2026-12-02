@@ -19,7 +19,7 @@ describe("Supabase route guard", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["/", "/login", "/auth/callback", "/setup", "/api/health"])("keeps %s public", async (path) => {
+  it.each(["/", "/login", "/auth/callback", "/setup", "/api/health", "/support/support-example", "/api/public/support/support-example/chat", "/widget.js"])("keeps %s public", async (path) => {
     getClaims.mockResolvedValue({ data: { claims: null } });
     const response = await refreshSupabaseSession(new NextRequest(`http://localhost:3000${path}`));
     expect(response.headers.get("location")).toBeNull();

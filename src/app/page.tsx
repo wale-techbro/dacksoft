@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { Activity, ArrowDownLeft, ArrowRight, BookOpen, Check, ChevronRight, Inbox, MessageCircle, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Brand, MarketingFooter, MarketingHeader, RequestDemoLink } from "@/components/marketing/MarketingChrome";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Dacksoft | Customer support with business context",
+  description: "Bring your support inbox, business knowledge and imported order data together. AI assists your team while people stay in control.",
+};
 
 const valueCards = [
   { icon: Inbox, title: "A clearer support inbox", text: "Keep customer conversations organised and give your team a shared place to manage support activity." },
@@ -7,28 +14,14 @@ const valueCards = [
   { icon: Activity, title: "Visibility into AI activity", text: "Inspect execution details and understand the steps behind an AI-assisted interaction." },
 ];
 
-function Brand() {
-  return <Link href="/" className="marketing-brand" aria-label="Dacksoft home"><span className="marketing-brand-mark">d</span><span>Dacksoft</span></Link>;
-}
-
-function GetStartedLink({ className = "" }: { className?: string }) {
-  return <Link className={`marketing-button marketing-button-primary ${className}`} href="/login">Get started <ArrowRight size={16} aria-hidden="true" /></Link>;
-}
-
 export default function LandingPage() {
   return <main className="marketing-site">
-    <header className="marketing-header">
-      <div className="marketing-header-inner"><Brand />
-        <nav className="marketing-nav" aria-label="Main navigation"><a href="#platform">Platform</a><a href="#knowledge">Knowledge</a><a href="#visibility">AI activity</a></nav>
-        <div className="marketing-header-actions"><Link className="marketing-signin" href="/login">Sign in</Link><GetStartedLink className="header-cta" /></div>
-        <details className="marketing-mobile-nav"><summary aria-label="Open navigation"><span></span><span></span><span></span></summary><nav aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#knowledge">Knowledge</a><a href="#visibility">AI activity</a><Link href="/login">Sign in</Link><GetStartedLink /></nav></details>
-      </div>
-    </header>
+    <MarketingHeader />
 
     <section className="marketing-hero">
       <div className="hero-glow" aria-hidden="true" />
       <div className="marketing-container hero-grid">
-        <div className="hero-copy"><p className="marketing-eyebrow"><span /> AI-powered customer support</p><h1>Customer support, built for the way business works now.</h1><p className="hero-intro">Bring customer conversations, business knowledge, and AI-assisted workflows into one workspace. Give your team a clearer way to manage support and respond with confidence.</p><div className="hero-actions"><GetStartedLink /><a className="marketing-button marketing-button-quiet" href="#platform">Explore the platform <ChevronRight size={16} /></a></div><p className="hero-note"><ShieldCheck size={15} /> Your team stays in control of every response.</p></div>
+        <div className="hero-copy"><p className="marketing-eyebrow"><span /> FOR GROWING CUSTOMER SUPPORT TEAMS</p><h1>Support customers with the context your business already has.</h1><p className="hero-intro">Bring your shared inbox, business knowledge, and imported order data together. Dacksoft helps your team find context and draft replies, while people stay in control of what gets sent.</p><div className="hero-actions"><RequestDemoLink /><Link className="marketing-button marketing-button-quiet" href="/about#roi-calculator">See ROI calculator <ChevronRight size={16} /></Link></div><p className="hero-note"><ShieldCheck size={15} /> AI assists the workflow. Your team makes the call.</p></div>
         <div className="hero-product-wrap" aria-label="Illustrative Dacksoft workspace preview">
           <div className="hero-product-glow" />
           <article className="product-window hero-product">
@@ -59,8 +52,8 @@ export default function LandingPage() {
 
     <section className="visibility-section" id="visibility"><div className="marketing-container visibility-grid"><div className="visibility-copy"><p className="marketing-eyebrow">AI ACTIVITY</p><h2>Know what happened behind the response.</h2><p>AI activity traces help make support workflows easier to inspect. Review execution details and understand the steps behind an AI-assisted interaction.</p><Link className="text-link" href="/login">See Dacksoft in action <ArrowRight size={15} /></Link></div><div className="trace-visual"><div className="trace-head"><span><Activity size={16} /> Activity trace</span><small>COMPLETED</small></div><p className="trace-title">Customer order question</p><div className="trace-step"><span className="trace-step-icon"><MessageCircle size={14} /></span><div><b>Question received</b><small>Customer asked about an order</small></div><Check size={14} /></div><div className="trace-step"><span className="trace-step-icon"><Search size={14} /></span><div><b>Knowledge search</b><small>Relevant document passages retrieved</small></div><Check size={14} /></div><div className="trace-step"><span className="trace-step-icon"><Sparkles size={14} /></span><div><b>Response assistance</b><small>Draft prepared with source context</small></div><Check size={14} /></div><div className="trace-note"><ShieldCheck size={14} /> Agent review remains part of the workflow</div><small className="trace-caption">Illustrative activity · synthetic demo</small></div></div></section>
 
-    <section className="final-cta"><div className="cta-orb" aria-hidden="true" /><div className="marketing-container final-cta-inner"><p className="marketing-eyebrow">A CLEARER SUPPORT WORKSPACE</p><h2>Make your support workspace work smarter.</h2><p>Bring your conversations and business knowledge into a more organised support experience with Dacksoft.</p><div><GetStartedLink /><Link className="marketing-button marketing-button-outline" href="/login">Sign in</Link></div></div></section>
+    <section className="final-cta"><div className="cta-orb" aria-hidden="true" /><div className="marketing-container final-cta-inner"><p className="marketing-eyebrow">A CLEARER SUPPORT WORKSPACE</p><h2>Make your support workspace work smarter.</h2><p>Bring your conversations and business knowledge into a more organised support experience with Dacksoft.</p><div><RequestDemoLink /><Link className="marketing-button marketing-button-outline" href="/login">Sign in</Link></div></div></section>
 
-    <footer className="marketing-footer"><div className="marketing-container footer-main"><div className="footer-brand-block"><Brand /><p>Dacksoft brings customer conversations, business knowledge, and AI-assisted support workflows together in one workspace.</p></div><div className="footer-column"><b>Explore</b><a href="#platform">Platform</a><a href="#knowledge">Knowledge</a><a href="#visibility">AI activity</a></div><div className="footer-column"><b>Get started</b><Link href="/login">Sign in</Link><Link href="/login">Create an account</Link></div></div><div className="marketing-container footer-bottom"><span>© {new Date().getFullYear()} Dacksoft</span><span>Customer support, with context.</span></div></footer>
+    <MarketingFooter />
   </main>;
 }

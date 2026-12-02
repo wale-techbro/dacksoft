@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [company, setCompany] = useState("");
+  const [firstName, setFirstName] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -38,13 +38,11 @@ export default function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: getAuthCallbackUrl(window.location.origin) },
+          options: { emailRedirectTo: getAuthCallbackUrl(window.location.origin), data: { first_name: firstName.trim() } },
         });
         if (error) throw error;
         if (!data.session) { setNotice("Check your email to confirm your account, then sign in to finish workspace setup."); return; }
-        const { error: tenantError } = await supabase.rpc("create_tenant_for_current_user", { tenant_name: company });
-        if (tenantError) throw tenantError;
-        router.push("/dashboard");
+        router.push("/onboarding");
       }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Sign-in could not be completed."); }
     finally { setBusy(false); }
@@ -54,9 +52,10 @@ export default function LoginPage() {
     <Link className="auth-brand" href="/">Dacksoft</Link>
     <h1>{mode === "signin" ? "Welcome back" : "Create your workspace"}</h1>
     <p>Secure access for your customer support team.</p>
-    {mode === "signup" && <label htmlFor="company">Business name<input id="company" name="organization" type="text" autoComplete="organization" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" value={company} onChange={(event) => setCompany(event.target.value)} minLength={2} maxLength={100} required /></label>}
+    {mode === "signup" && <label htmlFor="first-name">First Name<input id="first-name" name="given-name" type="text" autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} minLength={1} maxLength={80} required /></label>}
     <label htmlFor="email">Email<input id="email" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
     <label htmlFor="password">Password<PasswordField id="password" name="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+    {mode === "signin" && <Link className="auth-toggle" href="/forgot-password">Forgot Password?</Link>}
     {notice && <p role="status" className="auth-notice">{notice}</p>}
     <button className="primary-button" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</button>
     <button className="auth-toggle" type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setNotice(""); }}>{mode === "signin" ? "New to Dacksoft? Create an account" : "Already have an account? Sign in"}</button>
