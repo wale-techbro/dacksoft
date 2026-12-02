@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function refreshSupabaseSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const publicPath = path === "/" || path === "/login" || path === "/setup" || path === "/forgot-password" || path === "/reset-password" || path === "/api/health" || path.startsWith("/auth/");
+  const publicPath = path === "/" || path === "/login" || path === "/setup" || path === "/forgot-password" || path === "/reset-password" || path === "/api/health" || path.startsWith("/auth/") || path.startsWith("/support/") || path.startsWith("/api/public/") || path === "/widget.js";
   if (path === "/api/health") return NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

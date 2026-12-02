@@ -29,6 +29,7 @@ describe("NexaStore demo order tool", () => {
     expect(matchesOrderContact(customer, { email: "SAMPLE@example.test" })).toBe(true);
     expect(matchesOrderContact(customer, { phone: "2348012345678" })).toBe(true);
     expect(matchesOrderContact(customer, { email: "sample+wrong@example.test" })).toBe(false);
+    expect(matchesOrderContact(customer, { email: "sample@example.test", phone: "2348000000000" })).toBe(false);
   });
   it("checks return eligibility with a deterministic delivered-date rule", async () => {
     vi.useFakeTimers();

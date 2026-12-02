@@ -13,7 +13,7 @@ const registered = [
   { name: "get_order_status", description: "Retrieve an order only after the requester provides its order ID and matching account email or phone.", parameters: { order_id: { type: "string" }, email: { type: "string" }, phone: { type: "string" } }, required: ["order_id"] },
   { name: "search_products", description: "Search this business's imported product catalog for names, descriptions and listed prices. The catalog does not provide inventory availability.", parameters: { query: { type: "string", description: "A product name or product ID" } }, required: ["query"] },
   { name: "check_return_eligibility", description: "Check whether a NexaStore demo order can be returned under its 30-day policy. This only evaluates eligibility; it does not create a refund.", parameters: { order_id: { type: "string", description: "Order ID such as ORD-1004" } }, required: ["order_id"] },
-  { name: "search_knowledge_base", description: "Search synthetic NexaStore policies and FAQs. Use this for store policy questions and cite the returned source title.", parameters: { query: { type: "string", description: "The policy or FAQ question to search" } }, required: ["query"] },
+  { name: "search_knowledge_base", description: "Search this business's uploaded Knowledge Base documents for grounded answers to policy and FAQ questions. Cite only returned source titles.", parameters: { query: { type: "string", description: "The business policy or FAQ question to search" } }, required: ["query"] },
   { name: "create_support_ticket", description: "Create a support ticket in the NexaStore synthetic demo. Use only when the customer asks for escalation or cannot be helped. Repeated identical requests are deduplicated.", parameters: { customer_id: { type: "string" }, subject: { type: "string" }, description: { type: "string" } }, required: ["customer_id", "subject", "description"] },
 ].map((tool) => ({ type: "function" as const, function: { ...tool, parameters: { type: "object", properties: tool.parameters, required: tool.required, additionalProperties: false } } }));
 
@@ -29,13 +29,14 @@ const schemas = {
   create_support_ticket: z.object({ customer_id: customerId, subject: z.string().trim().min(3).max(160), description: z.string().trim().min(5).max(2000) }).strict(),
 };
 type ToolName = keyof typeof schemas;
-export type BusinessToolContext = { supabase: SupabaseClient; tenantId: string; environment: "demo" | "production" };
+export type BusinessToolContext = { supabase: SupabaseClient; tenantId: string; environment: "demo" | "production"; publicAccess?: boolean };
 const digitsOnly = (value: string) => value.replace(/\D/g, "");
 export function matchesOrderContact(contact: { email: string; phone: string | null }, supplied: { email?: string; phone?: string }) {
-  return Boolean(
-    (supplied.email && contact.email.trim().toLowerCase() === supplied.email.trim().toLowerCase()) ||
-    (supplied.phone && digitsOnly(contact.phone ?? "") === digitsOnly(supplied.phone)),
-  );
+  const checks = [
+    supplied.email ? contact.email.trim().toLowerCase() === supplied.email.trim().toLowerCase() : null,
+    supplied.phone ? digitsOnly(contact.phone ?? "") === digitsOnly(supplied.phone) : null,
+  ].filter((value): value is boolean => value !== null);
+  return checks.length > 0 && checks.every(Boolean);
 }
 const ticketByIdempotencyKey = new Map<string, { ticket_id: string; customer_id: string; subject: string; status: "open"; created_at: string }>();
 
@@ -120,7 +121,7 @@ export async function executeBusinessTool(name: string, rawArgs: string, context
   if (toolName === "search_knowledge_base") {
     const args = schemas.search_knowledge_base.parse(parsedJson);
     if (context && (context.environment === "production" || context.environment === "demo")) {
-      const matches = await searchTenantKnowledge(context.supabase, context.tenantId, args.query);
+      const matches = await searchTenantKnowledge(context.supabase, context.tenantId, args.query, context.publicAccess);
       if (matches.length || context.environment === "production") return { matches, search_mode: "tenant document vector search", message: matches.length ? undefined : "No matching uploaded document passage was found." };
     }
     const queryTerms = args.query.toLowerCase().split(/\W+/).filter((term) => term.length > 2);

@@ -33,9 +33,9 @@ export async function embedTexts(texts: string[], taskType: "RETRIEVAL_DOCUMENT"
   return vectors;
 }
 
-export async function searchTenantKnowledge(supabase: SupabaseClient, tenantId: string, query: string) {
+export async function searchTenantKnowledge(supabase: SupabaseClient, tenantId: string, query: string, publicAccess = false) {
   const [queryVector] = await embedTexts([query], "RETRIEVAL_QUERY");
-  const { data, error } = await supabase.rpc("match_document_chunks", {
+  const { data, error } = await supabase.rpc(publicAccess ? "match_public_document_chunks" : "match_document_chunks", {
     query_embedding: `[${queryVector.join(",")}]`,
     target_tenant: tenantId,
     match_count: 5,
